@@ -1,0 +1,263 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AMReX Core Data Structures</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f8fafc;
+    --fg: #172033;
+    --muted: #5b6475;
+    --line: #64748b;
+    --neutral: #e2e8f0;
+    --input: #bfdbfe;
+    --process: #c7d2fe;
+    --storage: #99f6e4;
+    --external: #fde68a;
+    --risk: #fecaca;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f172a;
+      --fg: #e5e7eb;
+      --muted: #a3adbd;
+      --line: #94a3b8;
+      --neutral: #334155;
+      --input: #1d4ed8;
+      --process: #4338ca;
+      --storage: #0f766e;
+      --external: #92400e;
+      --risk: #991b1b;
+    }
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 14px/1.4 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  main {
+    max-width: 1200px;
+    margin: 24px auto;
+    padding: 0 16px;
+  }
+  svg {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+  .title { font-size: 20px; font-weight: 650; fill: var(--fg); }
+  .label { font-size: 13px; font-weight: 600; fill: var(--fg); }
+  .small { font-size: 11px; fill: var(--muted); }
+  .node { stroke: var(--line); stroke-width: 1.2; }
+  .neutral { fill: var(--neutral); }
+  .input  { fill: var(--input); }
+  .process { fill: var(--process); }
+  .storage { fill: var(--storage); }
+  .external { fill: var(--external); }
+  .edge { stroke: var(--line); stroke-width: 1.5; fill: none; }
+  .edge-inherit { stroke: var(--line); stroke-width: 1.8; fill: none; stroke-dasharray: none; }
+  .edge-compose { stroke: var(--line); stroke-width: 1.3; fill: none; stroke-dasharray: 4 3; }
+  .zone { fill: none; stroke: var(--line); stroke-width: 1; stroke-dasharray: 6 4; opacity: 0.7; }
+  .zone-label { font-size: 11px; font-weight: 600; fill: var(--muted); }
+</style>
+<main>
+<svg viewBox="0 0 1150 960" xmlns="http://www.w3.org/2000/svg">
+
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="var(--line)" />
+    </marker>
+    <marker id="arrow-inherit" markerWidth="10" markerHeight="8" refX="10" refY="4" orient="auto">
+      <polygon points="0 0, 10 4, 0 8" fill="var(--line)" />
+    </marker>
+  </defs>
+
+  <!-- ============ ZONES ============ -->
+
+  <!-- Zone: Coordinate Primitives -->
+  <rect x="20" y="55" width="220" height="130" rx="8" class="zone" />
+  <text x="130" y="75" class="zone-label" text-anchor="middle">Coordinate Primitives</text>
+
+  <!-- Zone: Index Space -->
+  <rect x="270" y="55" width="320" height="130" rx="8" class="zone" />
+  <text x="430" y="75" class="zone-label" text-anchor="middle">Index Space</text>
+
+  <!-- Zone: Physical Domain -->
+  <rect x="620" y="55" width="230" height="130" rx="8" class="zone" />
+  <text x="735" y="75" class="zone-label" text-anchor="middle">Physical Domain</text>
+
+  <!-- Zone: Mesh Decomposition -->
+  <rect x="20" y="240" width="830" height="150" rx="8" class="zone" />
+  <text x="435" y="262" class="zone-label" text-anchor="middle">Mesh Decomposition</text>
+
+  <!-- Zone: Single-Patch Storage -->
+  <rect x="20" y="450" width="380" height="200" rx="8" class="zone" />
+  <text x="210" y="472" class="zone-label" text-anchor="middle">Single-Patch Storage</text>
+
+  <!-- Zone: Distributed Fields -->
+  <rect x="430" y="450" width="420" height="200" rx="8" class="zone" />
+  <text x="640" y="472" class="zone-label" text-anchor="middle">Distributed Fields</text>
+
+  <!-- Zone: Kernel View -->
+  <rect x="20" y="710" width="300" height="100" rx="8" class="zone" />
+  <text x="170" y="732" class="zone-label" text-anchor="middle">Kernel View</text>
+
+  <!-- Zone: Application Entry -->
+  <rect x="350" y="710" width="500" height="100" rx="8" class="zone" />
+  <text x="600" y="732" class="zone-label" text-anchor="middle">Application Entry Point</text>
+
+  <!-- ============ NODES ============ -->
+
+  <!-- IntVect -->
+  <rect x="70" y="95" width="120" height="46" rx="6" class="node input" />
+  <text x="130" y="123" class="label" text-anchor="middle">IntVect</text>
+
+  <!-- Box -->
+  <rect x="300" y="95" width="120" height="46" rx="6" class="node input" />
+  <text x="360" y="123" class="label" text-anchor="middle">Box</text>
+
+  <!-- RealBox -->
+  <rect x="460" y="95" width="120" height="46" rx="6" class="node input" />
+  <text x="520" y="123" class="label" text-anchor="middle">RealBox</text>
+
+  <!-- Geometry -->
+  <rect x="655" y="95" width="140" height="46" rx="6" class="node process" />
+  <text x="725" y="123" class="label" text-anchor="middle">Geometry</text>
+
+  <!-- BoxArray -->
+  <rect x="70" y="290" width="160" height="52" rx="6" class="node neutral" />
+  <text x="150" y="312" class="label" text-anchor="middle">BoxArray</text>
+  <text x="150" y="330" class="small" text-anchor="middle">collection of Box</text>
+
+  <!-- DistributionMapping -->
+  <rect x="320" y="290" width="200" height="52" rx="6" class="node neutral" />
+  <text x="420" y="312" class="label" text-anchor="middle">DistributionMapping</text>
+  <text x="420" y="330" class="small" text-anchor="middle">Box → MPI rank</text>
+
+  <!-- BaseFab&lt;T&gt; -->
+  <rect x="70" y="505" width="160" height="52" rx="6" class="node storage" />
+  <text x="150" y="527" class="label" text-anchor="middle">BaseFab&lt;T&gt;</text>
+  <text x="150" y="545" class="small" text-anchor="middle">single-box data</text>
+
+  <!-- FArrayBox -->
+  <rect x="60" y="590" width="145" height="44" rx="6" class="node storage" />
+  <text x="132" y="617" class="label" text-anchor="middle">FArrayBox</text>
+
+  <!-- IArrayBox -->
+  <rect x="230" y="590" width="145" height="44" rx="6" class="node storage" />
+  <text x="302" y="617" class="label" text-anchor="middle">IArrayBox</text>
+
+  <!-- FabArray&lt;FAB&gt; -->
+  <rect x="470" y="505" width="200" height="52" rx="6" class="node storage" />
+  <text x="570" y="527" class="label" text-anchor="middle">FabArray&lt;FAB&gt;</text>
+  <text x="570" y="545" class="small" text-anchor="middle">distributed collection</text>
+
+  <!-- MultiFab -->
+  <rect x="460" y="590" width="145" height="44" rx="6" class="node storage" />
+  <text x="532" y="617" class="label" text-anchor="middle">MultiFab</text>
+
+  <!-- iMultiFab -->
+  <rect x="640" y="590" width="145" height="44" rx="6" class="node storage" />
+  <text x="712" y="617" class="label" text-anchor="middle">iMultiFab</text>
+
+  <!-- Array4 -->
+  <rect x="70" y="745" width="200" height="44" rx="6" class="node external" />
+  <text x="170" y="767" class="label" text-anchor="middle">Array4&lt;T&gt;</text>
+  <text x="170" y="783" class="small" text-anchor="middle">(i,j,k,n) kernel view</text>
+
+  <!-- Application Code -->
+  <rect x="400" y="740" width="400" height="52" rx="6" class="node process" />
+  <text x="600" y="763" class="label" text-anchor="middle">User Application Code</text>
+  <text x="600" y="781" class="small" text-anchor="middle">MFIter + ParallelFor + FillBoundary</text>
+
+  <!-- ============ EDGES ============ -->
+
+  <!-- IntVect → Box (composes) -->
+  <line x1="190" y1="118" x2="296" y2="118" class="edge-compose" marker-end="url(#arrow)" />
+
+  <!-- Box → RealBox (constructs) -->
+  <line x1="420" y1="118" x2="456" y2="118" class="edge-compose" marker-end="url(#arrow)" />
+
+  <!-- Box + RealBox → Geometry -->
+  <line x1="580" y1="118" x2="651" y2="118" class="edge-compose" marker-end="url(#arrow)" />
+
+  <!-- Box → BoxArray (collection) -->
+  <line x1="360" y1="141" x2="250" y2="286" class="edge" marker-end="url(#arrow)" />
+  <text x="290" y="210" class="small" text-anchor="start">contains many</text>
+
+  <!-- BoxArray → FabArray (layout) -->
+  <line x1="230" y1="316" x2="466" y2="530" class="edge" marker-end="url(#arrow)" />
+  <text x="280" y="420" class="small" text-anchor="start">boxarray</text>
+
+  <!-- DistributionMapping → FabArray (ownership) -->
+  <line x1="520" y1="316" x2="540" y2="501" class="edge" marker-end="url(#arrow)" />
+  <text x="525" y="410" class="small" text-anchor="end">distMap</text>
+
+  <!-- Box → BaseFab (region) -->
+  <line x1="330" y1="141" x2="200" y2="501" class="edge" marker-end="url(#arrow)" />
+  <text x="240" y="310" class="small" text-anchor="end">domain</text>
+
+  <!-- BaseFab → FArrayBox (inheritance) -->
+  <line x1="132" y1="557" x2="132" y2="586" class="edge-inherit" marker-end="url(#arrow-inherit)" />
+  <text x="155" y="578" class="small" text-anchor="start">is-a</text>
+
+  <!-- BaseFab → IArrayBox (inheritance) -->
+  <line x1="300" y1="557" x2="302" y2="586" class="edge-inherit" marker-end="url(#arrow-inherit)" />
+  <text x="315" y="578" class="small" text-anchor="start">is-a</text>
+
+  <!-- FabArray → MultiFab (inheritance) -->
+  <line x1="532" y1="557" x2="532" y2="586" class="edge-inherit" marker-end="url(#arrow-inherit)" />
+  <text x="545" y="578" class="small" text-anchor="start">is-a</text>
+
+  <!-- FabArray → iMultiFab (inheritance) -->
+  <line x1="712" y1="557" x2="712" y2="586" class="edge-inherit" marker-end="url(#arrow-inherit)" />
+  <text x="725" y="578" class="small" text-anchor="start">is-a</text>
+
+  <!-- FArrayBox → MultiFab (FAB type) -->
+  <line x1="205" y1="612" x2="456" y2="612" class="edge" marker-end="url(#arrow)" />
+  <text x="330" y="605" class="small" text-anchor="middle">FabArray&lt;FArrayBox&gt;</text>
+
+  <!-- IArrayBox → iMultiFab (FAB type) -->
+  <line x1="375" y1="612" x2="636" y2="612" class="edge" marker-end="url(#arrow)" />
+  <text x="505" y="605" class="small" text-anchor="middle">FabArray&lt;IArrayBox&gt;</text>
+
+  <!-- BaseFab → Array4 (creates view) -->
+  <line x1="170" y1="557" x2="170" y2="741" class="edge" marker-end="url(#arrow)" />
+  <text x="190" y="660" class="small" text-anchor="start">.array()</text>
+
+  <!-- Geometry → User App (supplies periodicity) -->
+  <line x1="725" y1="141" x2="600" y2="736" class="edge-compose" marker-end="url(#arrow)" />
+  <text x="670" y="450" class="small" text-anchor="start">periodicity()</text>
+
+  <!-- MultiFab → User App -->
+  <line x1="600" y1="634" x2="600" y2="736" class="edge" marker-end="url(#arrow)" />
+
+  <!-- ============ LEGEND ============ -->
+  <rect x="870" y="300" width="260" height="210" rx="6" class="node neutral" opacity="0.6" />
+  <text x="1000" y="325" class="label" text-anchor="middle">Legend</text>
+
+  <line x1="890" y1="350" x2="930" y2="350" class="edge" marker-end="url(#arrow)" />
+  <text x="940" y="355" class="small" text-anchor="start">Composition / Usage</text>
+
+  <line x1="890" y1="380" x2="930" y2="380" class="edge-compose" marker-end="url(#arrow)" />
+  <text x="940" y="385" class="small" text-anchor="start">Constructs / Produces</text>
+
+  <line x1="890" y1="410" x2="930" y2="410" class="edge-inherit" marker-end="url(#arrow-inherit)" />
+  <text x="940" y="415" class="small" text-anchor="start">Inheritance (is-a)</text>
+
+  <rect x="890" y="435" width="40" height="16" rx="3" class="node input" />
+  <text x="940" y="449" class="small" text-anchor="start">Index / Coordinate</text>
+
+  <rect x="890" y="460" width="40" height="16" rx="3" class="node process" />
+  <text x="940" y="474" class="small" text-anchor="start">Domain / App</text>
+
+  <rect x="890" y="485" width="40" height="16" rx="3" class="node storage" />
+  <text x="940" y="499" class="small" text-anchor="start">Storage / Fields</text>
+
+  <!-- ============ TITLE ============ -->
+  <text x="575" y="28" class="title" text-anchor="middle">AMReX Core Data Structures — Relationship Map</text>
+
+</svg>
+</main>
+</html>

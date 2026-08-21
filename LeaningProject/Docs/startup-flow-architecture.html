@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>AMReX Startup Flow Architecture</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', 'Noto Sans SC', sans-serif; background: #0d1117; color: #c9d1d9; display: flex; }
+  svg { width: 100%; height: 100%; }
+  .legend { position: fixed; bottom: 24px; right: 24px; background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 12px 16px; font-size: 12px; }
+  .legend-item { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+  .legend-box { width: 14px; height: 14px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<svg viewBox="0 0 1100 1850" xmlns="http://www.w3.org/2000/svg">
+
+<defs>
+  <linearGradient id="gEntry" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" style="stop-color:#1f6feb"/><stop offset="100%" style="stop-color:#58a6ff"/>
+  </linearGradient>
+  <linearGradient id="gMPI" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" style="stop-color:#7c3aed"/><stop offset="100%" style="stop-color:#a78bfa"/>
+  </linearGradient>
+  <linearGradient id="gParam" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" style="stop-color:#0ea5e9"/><stop offset="100%" style="stop-color:#38bdf8"/>
+  </linearGradient>
+  <linearGradient id="gBackend" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" style="stop-color:#f59e0b"/><stop offset="100%" style="stop-color:#fbbf24"/>
+  </linearGradient>
+  <linearGradient id="gSignal" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" style="stop-color:#ef4444"/><stop offset="100%" style="stop-color:#f87171"/>
+  </linearGradient>
+  <linearGradient id="gMem" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" style="stop-color:#10b981"/><stop offset="100%" style="stop-color:#34d399"/>
+  </linearGradient>
+  <linearGradient id="gData" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" style="stop-color:#ec4899"/><stop offset="100%" style="stop-color:#f472b6"/>
+  </linearGradient>
+  <linearGradient id="gIO" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" style="stop-color:#8b5cf6"/><stop offset="100%" style="stop-color:#a78bfa"/>
+  </linearGradient>
+  <filter id="glow">
+    <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+    <feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <marker id="arrowBlue" markerWidth="8" markerHeight="6" refX="4" refY="3" orient="auto">
+    <path d="M0,0 L8,3 L0,6 Z" fill="#58a6ff"/>
+  </marker>
+  <marker id="arrowPurple" markerWidth="8" markerHeight="6" refX="4" refY="3" orient="auto">
+    <path d="M0,0 L8,3 L0,6 Z" fill="#a78bfa"/>
+  </marker>
+  <marker id="arrowGreen" markerWidth="8" markerHeight="6" refX="4" refY="3" orient="auto">
+    <path d="M0,0 L8,3 L0,6 Z" fill="#34d399"/>
+  </marker>
+</defs>
+
+<!-- Background -->
+<rect width="1100" height="1850" fill="#0d1117"/>
+
+<!-- Title -->
+<text x="550" y="36" text-anchor="middle" fill="#f0f6fc" font-size="20" font-weight="700">AMReX Initialize() 启动流程架构图</text>
+<text x="550" y="58" text-anchor="middle" fill="#8b949e" font-size="12">amrex::Initialize(argc, argv) → AMReX.cpp:362-800</text>
+
+<!-- ============ PHASE 1: ENTRY ============ -->
+<rect x="50" y="76" width="1000" height="28" rx="6" fill="#161b22" stroke="#30363d" stroke-width="0.5"/>
+<text x="70" y="95" fill="#f0f6fc" font-size="13" font-weight="600">Phase 1 — 入口</text>
+
+<rect x="370" y="118" width="360" height="36" rx="8" fill="#1f48a8" stroke="#1f6feb" stroke-width="1.5" filter="url(#glow)"/>
+<text x="550" y="141" text-anchor="middle" fill="#f0f6fc" font-size="13" font-weight="700">main(argc, argv) 调用 amrex::Initialize()</text>
+<line x1="550" y1="154" x2="550" y2="180" stroke="#58a6ff" stroke-width="1.5" marker-end="url(#arrowBlue)"/>
+
+<rect x="370" y="184" width="360" height="32" rx="6" fill="url(#gEntry)" opacity="0.15"/>
+<text x="550" y="205" text-anchor="middle" fill="#58a6ff" font-size="11">Initialize(argc, argv, build_parm_parse=true, MPI_COMM_WORLD, ...)</text>
+
+<line x1="550" y1="216" x2="550" y2="248" stroke="#58a6ff" stroke-width="1.5" marker-end="url(#arrowBlue)"/>
+
+<!-- ============ PHASE 2: MPI BOOTSTRAP ============ -->
+<rect x="50" y="248" width="1000" height="28" rx="6" fill="#161b22" stroke="#30363d" stroke-width="0.5"/>
+<text x="70" y="267" fill="#f0f6fc" font-size="13" font-weight="600">Phase 2 — MPI 引导 · AMReX_ParallelDescriptor.cpp</text>
+
+<rect x="140" y="290" width="820" height="54" rx="8" fill="#2d1b69" stroke="#7c3aed" stroke-width="1.2"/>
+<text x="550" y="312" text-anchor="middle" fill="#f0f6fc" font-size="13" font-weight="700">ParallelDescriptor::StartParallel()</text>
+<text x="550" y="330" text-anchor="middle" fill="#a78bfa" font-size="10">MPI_Initialized()? ──→ NO: MPI_Init_thread() / MPI_Init() (AMReX owns MPI)</text>
+
+<rect x="200" y="352" width="320" height="24" rx="5" fill="url(#gMPI)" opacity="0.12"/>
+<text x="360" y="369" text-anchor="middle" fill="#a78bfa" font-size="10">YES: MPI_Comm_dup() (caller owns MPI)</text>
+
+<rect x="560" y="352" width="320" height="24" rx="5" fill="url(#gMPI)" opacity="0.12"/>
+<text x="720" y="369" text-anchor="middle" fill="#a78bfa" font-size="10">Fortran: amrex_parallel_init() → MPI_Init (F90:65-101)</text>
+
+<line x1="550" y1="344" x2="550" y2="382" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrowPurple)"/>
+
+<rect x="540" y="382" width="20" height="14" rx="3" fill="#161b22" stroke="#30363d" stroke-width="0.5"/>
+<text x="550" y="393" text-anchor="middle" fill="#8b949e" font-size="9">✓</text>
+
+<line x1="550" y1="396" x2="550" y2="424" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrowPurple)"/>
+
+<!-- ============ PHASE 3: ENVIRONMENT & PARAMS ============ -->
+<rect x="50" y="424" width="1000" height="28" rx="6" fill="#161b22" stroke="#30363d" stroke-width="0.5"/>
+<text x="70" y="443" fill="#f0f6fc" font-size="13" font-weight="600">Phase 3 — 环境 & 参数解析 · AMReX.cpp + AMReX_ParmParse.cpp</text>
+
+<rect x="140" y="466" width="820" height="24" rx="6" fill="url(#gParam)" opacity="0.12"/>
+<text x="550" y="484" text-anchor="middle" fill="#38bdf8" font-size="11">① 记录可执行文件路径 + 完整命令行文本 (AMReX.cpp:415-429)</text>
+
+<line x1="550" y1="490" x2="550" y2="504" stroke="#38bdf8" stroke-width="1"/>
+
+<rect x="140" y="508" width="820" height="24" rx="6" fill="url(#gParam)" opacity="0.12"/>
+<text x="550" y="526" text-anchor="middle" fill="#38bdf8" font-size="11">② 执行 ExecOnInitialize 预注册回调栈</text>
+
+<line x1="550" y1="532" x2="550" y2="546" stroke="#38bdf8" stroke-width="1"/>
+
+<rect x="140" y="550" width="820" height="24" rx="6" fill="url(#gParam)" opacity="0.12"/>
+<text x="550" y="568" text-anchor="middle" fill="#38bdf8" font-size="11">③ BLProfiler 初始化 (AMReX.cpp:454-460)</text>
+
+<line x1="550" y1="574" x2="550" y2="588" stroke="#38bdf8" stroke-width="1"/>
+
+<rect x="140" y="592" width="820" height="40" rx="8" fill="#0c2d48" stroke="#0ea5e9" stroke-width="1.2"/>
+<text x="550" y="612" text-anchor="middle" fill="#f0f6fc" font-size="13" font-weight="700">④ ParmParse::Initialize() — 参数系统启动</text>
+<text x="550" y="626" text-anchor="middle" fill="#38bdf8" font-size="9">AMREX_DEFAULT_INIT 环境变量 → inputs 文件 → 命令行 --key=value 覆盖 (ParmParse.cpp:1418-1465)</text>
+
+<line x1="550" y1="632" x2="550" y2="648" stroke="#38bdf8" stroke-width="1"/>
+
+<rect x="140" y="652" width="820" height="24" rx="6" fill="url(#gParam)" opacity="0.12"/>
+<text x="550" y="670" text-anchor="middle" fill="#38bdf8" font-size="11">⑤ 用户回调 func_parm_parse()（如有）</text>
+
+<line x1="550" y1="676" x2="550" y2="690" stroke="#38bdf8" stroke-width="1"/>
+
+<rect x="140" y="694" width="820" height="24" rx="6" fill="url(#gParam)" opacity="0.12"/>
+<text x="550" y="712" text-anchor="middle" fill="#38bdf8" font-size="11">⑥ 读取/注入核心 amrex.* 默认参数 (queryAdd 大量配置项)</text>
+
+<line x1="550" y1="718" x2="550" y2="748" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#arrowBlue)"/>
+
+<!-- ============ PHASE 4: COMPUTE BACKEND ============ -->
+<rect x="50" y="748" width="1000" height="28" rx="6" fill="#161b22" stroke="#30363d" stroke-width="0.5"/>
+<text x="70" y="767" fill="#f0f6fc" font-size="13" font-weight="600">Phase 4 — 计算后端启动</text>
+
+<rect x="180" y="790" width="240" height="40" rx="8" fill="#451a03" stroke="#f59e0b" stroke-width="1.2"/>
+<text x="300" y="810" text-anchor="middle" fill="#fbbf24" font-size="12" font-weight="700">OpenMP::Initialize()</text>
+<text x="300" y="824" text-anchor="middle" fill="#92400e" font-size="9">-DAMREX_USE_OMP</text>
+
+<rect x="460" y="790" width="180" height="40" rx="8" fill="#451a03" stroke="#f59e0b" stroke-width="1.2"/>
+<text x="550" y="810" text-anchor="middle" fill="#fbbf24" font-size="12" font-weight="700">Machine::Init()</text>
+<text x="550" y="824" text-anchor="middle" fill="#92400e" font-size="9">平台特性</text>
+
+<rect x="680" y="790" width="240" height="40" rx="8" fill="#451a03" stroke="#f59e0b" stroke-width="1.2"/>
+<text x="800" y="810" text-anchor="middle" fill="#fbbf24" font-size="12" font-weight="700">Gpu::Device::Initialize()</text>
+<text x="800" y="824" text-anchor="middle" fill="#92400e" font-size="9">CUDA / HIP / SYCL 三后端</text>
+
+<line x1="550" y1="830" x2="550" y2="858" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#arrowBlue)"/>
+
+<!-- ============ PHASE 5: SIGNALS & COMMUNICATION ============ -->
+<rect x="50" y="858" width="1000" height="28" rx="6" fill="#161b22" stroke="#30363d" stroke-width="0.5"/>
+<text x="70" y="877" fill="#f0f6fc" font-size="13" font-weight="600">Phase 5 — 安全 & 通信 · AMReX_BLBackTrace.cpp + ParallelDescriptor</text>
+
+<rect x="200" y="900" width="330" height="48" rx="8" fill="#450a0a" stroke="#ef4444" stroke-width="1.2"/>
+<text x="365" y="920" text-anchor="middle" fill="#f87171" font-size="12" font-weight="700">信号处理注册</text>
+<text x="365" y="940" text-anchor="middle" fill="#dc2626" font-size="9">SIGSEGV SIGFPE SIGINT SIGTERM SIGABRT SIGILL</text>
+
+<rect x="570" y="900" width="330" height="48" rx="8" fill="#450a0a" stroke="#ef4444" stroke-width="1.2"/>
+<text x="735" y="920" text-anchor="middle" fill="#f87171" font-size="12" font-weight="700">ParallelDescriptor::Initialize()</text>
+<text x="735" y="940" text-anchor="middle" fill="#dc2626" font-size="9">GPU-aware MPI 检测 · 通信组/team 建立</text>
+
+<line x1="550" y1="948" x2="550" y2="978" stroke="#f87171" stroke-width="1.5" marker-end="url(#arrowBlue)"/>
+
+<!-- ============ PHASE 6: MEMORY ============ -->
+<rect x="50" y="978" width="1000" height="28" rx="6" fill="#161b22" stroke="#30363d" stroke-width="0.5"/>
+<text x="70" y="997" fill="#f0f6fc" font-size="13" font-weight="600">Phase 6 — 内存系统 · AMReX_Arena.cpp + AMReX_MemPool.cpp</text>
+
+<rect x="150" y="1020" width="200" height="36" rx="8" fill="#052e16" stroke="#10b981" stroke-width="1.2"/>
+<text x="250" y="1040" text-anchor="middle" fill="#34d399" font-size="11" font-weight="700">TinyProfiler 内存初始化</text>
+<text x="250" y="1052" text-anchor="middle" fill="#065f46" font-size="8">profiling 缓冲区</text>
+
+<rect x="390" y="1020" width="200" height="36" rx="8" fill="#052e16" stroke="#10b981" stroke-width="1.2"/>
+<text x="490" y="1040" text-anchor="middle" fill="#34d399" font-size="11" font-weight="700">Arena::Initialize()</text>
+<text x="490" y="1052" text-anchor="middle" fill="#065f46" font-size="8">The_*_Arena() 系列分配器</text>
+
+<rect x="630" y="1020" width="200" height="36" rx="8" fill="#052e16" stroke="#10b981" stroke-width="1.2"/>
+<text x="730" y="1040" text-anchor="middle" fill="#34d399" font-size="11" font-weight="700">amrex_mempool_init()</text>
+<text x="730" y="1052" text-anchor="middle" fill="#065f46" font-size="8">逐线程 CArena 池</text>
+
+<line x1="550" y1="1056" x2="550" y2="1072" stroke="#34d399" stroke-width="1"/>
+
+<rect x="320" y="1074" width="460" height="24" rx="6" fill="url(#gMem)" opacity="0.12"/>
+<text x="550" y="1091" text-anchor="middle" fill="#34d399" font-size="10">随机数种子初始化 (InitRandom)</text>
+
+<line x1="550" y1="1098" x2="550" y2="1126" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrowGreen)"/>
+
+<!-- ============ PHASE 7: CORE DATA STRUCTURES ============ -->
+<rect x="50" y="1126" width="1000" height="28" rx="6" fill="#161b22" stroke="#30363d" stroke-width="0.5"/>
+<text x="70" y="1145" fill="#f0f6fc" font-size="13" font-weight="600">Phase 7 — 核心数据结构逐层初始化 · AMReX_*.cpp</text>
+
+<!-- 7-row cascade -->
+<rect x="200" y="1168" width="700" height="28" rx="6" fill="url(#gData)" opacity="0.1"/>
+<text x="550" y="1187" text-anchor="middle" fill="#f472b6" font-size="11">BaseFab_Initialize() — 全局统计量初始化 (AMReX_BaseFab.cpp:28-56)</text>
+<line x1="550" y1="1196" x2="550" y2="1210" stroke="#f472b6" stroke-width="0.8"/>
+
+<rect x="210" y="1214" width="680" height="28" rx="6" fill="url(#gData)" opacity="0.13"/>
+<text x="550" y="1233" text-anchor="middle" fill="#f472b6" font-size="11">BoxArray::Initialize() — BARef 静态管理 (AMReX_BoxArray.cpp:238-279)</text>
+<line x1="550" y1="1242" x2="550" y2="1256" stroke="#f472b6" stroke-width="0.8"/>
+
+<rect x="220" y="1260" width="660" height="28" rx="6" fill="url(#gData)" opacity="0.16"/>
+<text x="550" y="1279" text-anchor="middle" fill="#f472b6" font-size="11">DistributionMapping::Initialize() — 默认分发策略 (DM.cpp:107-164)</text>
+<line x1="550" y1="1288" x2="550" y2="1302" stroke="#f472b6" stroke-width="0.8"/>
+
+<rect x="230" y="1306" width="640" height="28" rx="6" fill="url(#gData)" opacity="0.19"/>
+<text x="550" y="1325" text-anchor="middle" fill="#f472b6" font-size="11">FArrayBox / IArrayBox::Initialize() — 浮点/整数 Fab 对象初始化</text>
+<line x1="550" y1="1334" x2="550" y2="1348" stroke="#f472b6" stroke-width="0.8"/>
+
+<rect x="240" y="1352" width="620" height="28" rx="6" fill="url(#gData)" opacity="0.22"/>
+<text x="550" y="1371" text-anchor="middle" fill="#f472b6" font-size="11">FabArrayBase → MultiFab / iMultiFab::Initialize() — 分布式数组基础设施</text>
+
+<line x1="550" y1="1380" x2="550" y2="1410" stroke="#f472b6" stroke-width="1.5" marker-end="url(#arrowBlue)"/>
+
+<!-- ============ PHASE 8: I/O & OPTIONAL ============ -->
+<rect x="50" y="1410" width="1000" height="28" rx="6" fill="#161b22" stroke="#30363d" stroke-width="0.5"/>
+<text x="70" y="1429" fill="#f0f6fc" font-size="13" font-weight="600">Phase 8 — I/O & 可选子系统</text>
+
+<rect x="200" y="1452" width="220" height="36" rx="8" fill="#2d1b69" stroke="#8b5cf6" stroke-width="1.2"/>
+<text x="310" y="1470" text-anchor="middle" fill="#a78bfa" font-size="11" font-weight="700">VisMF::Initialize()</text>
+<text x="310" y="1484" text-anchor="middle" fill="#7c3aed" font-size="8">可视化 I/O 格式</text>
+
+<rect x="440" y="1452" width="220" height="36" rx="8" fill="#2d1b69" stroke="#8b5cf6" stroke-width="1.2"/>
+<text x="550" y="1470" text-anchor="middle" fill="#a78bfa" font-size="11" font-weight="700">AsyncOut::Initialize()</text>
+<text x="550" y="1484" text-anchor="middle" fill="#7c3aed" font-size="8">异步输出 + 后台线程</text>
+
+<rect x="680" y="1452" width="220" height="36" rx="8" fill="#2d1b69" stroke="#8b5cf6" stroke-width="1.2"/>
+<text x="790" y="1470" text-anchor="middle" fill="#a78bfa" font-size="11" font-weight="700">TinyProfiler::Initialize()</text>
+<text x="790" y="1484" text-anchor="middle" fill="#7c3aed" font-size="8">性能剖析最终配置</text>
+
+<line x1="550" y1="1488" x2="550" y2="1512" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrowPurple)"/>
+
+<rect x="160" y="1516" width="780" height="36" rx="8" fill="#161b22" stroke="#30363d" stroke-width="1" stroke-dasharray="4,3"/>
+<text x="550" y="1535" text-anchor="middle" fill="#8b949e" font-size="11">可选子系统（按编译宏启用）：FFT (rocFFT/FFTW) · EB2 · HYPRE · PETSc · SUNDIALS</text>
+<text x="550" y="1549" text-anchor="middle" fill="#484f58" font-size="9">各自调用 Initialize() + ExecOnFinalize(Finalize) 模式</text>
+
+<line x1="550" y1="1552" x2="550" y2="1584" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arrowBlue)"/>
+
+<!-- ============ PHASE 9: COMPLETE ============ -->
+<rect x="50" y="1584" width="1000" height="28" rx="6" fill="#161b22" stroke="#30363d" stroke-width="0.5"/>
+<text x="70" y="1603" fill="#f0f6fc" font-size="13" font-weight="600">Phase 9 — 完成</text>
+
+<rect x="370" y="1626" width="360" height="64" rx="10" fill="#1f48a8" stroke="#1f6feb" stroke-width="2" filter="url(#glow)"/>
+<text x="550" y="1650" text-anchor="middle" fill="#f0f6fc" font-size="14" font-weight="700">初始化完成！</text>
+<text x="550" y="1670" text-anchor="middle" fill="#58a6ff" font-size="11">AMReX::push() 入栈 → 返回 AMReX::top() → 用户代码执行</text>
+<text x="550" y="1684" text-anchor="middle" fill="#1f6feb" font-size="9">src: AMReX.cpp:799-800</text>
+
+<!-- ============ FINALIZE FLOW (sidebar) ============ -->
+<rect x="50" y="1720" width="1000" height="28" rx="6" fill="#161b22" stroke="#30363d" stroke-width="0.5"/>
+<text x="70" y="1739" fill="#f0f6fc" font-size="13" font-weight="600">Finalize 反序 · AMReX.cpp:809-953</text>
+
+<rect x="100" y="1762" width="900" height="40" rx="8" fill="#450a0a" stroke="#ef4444" stroke-width="1" opacity="0.7"/>
+<text x="550" y="1780" text-anchor="middle" fill="#f87171" font-size="11">AMReX::Finalize() → ExecOnFinalize 栈反序出栈 → 每个子系统 Finalize() → 最后 Finalize_minimal() → MPI_Finalize()（如果 AMReX 拥有 MPI）</text>
+<text x="550" y="1795" text-anchor="middle" fill="#dc2626" font-size="9">反序：VisMF → AsyncOut → FFT → MultiFab → FabArray → BoxArray → Arena → Gpu → ParmParse → ParallelDescriptor</text>
+
+</svg>
+
+<div class="legend">
+  <div class="legend-item"><div class="legend-box" style="background:#1f6feb"></div> 入口 & 完成</div>
+  <div class="legend-item"><div class="legend-box" style="background:#7c3aed"></div> MPI 引导 & I/O</div>
+  <div class="legend-item"><div class="legend-box" style="background:#0ea5e9"></div> 参数 & 环境</div>
+  <div class="legend-item"><div class="legend-box" style="background:#f59e0b"></div> 计算后端</div>
+  <div class="legend-item"><div class="legend-box" style="background:#ef4444"></div> 信号 & 通信</div>
+  <div class="legend-item"><div class="legend-box" style="background:#10b981"></div> 内存系统</div>
+  <div class="legend-item"><div class="legend-box" style="background:#ec4899"></div> 数据结构</div>
+</div>
+
+</body>
+</html>

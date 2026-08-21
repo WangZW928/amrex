@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>AMReX GPU Backend Startup Architecture</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', 'Noto Sans SC', sans-serif; background: #0d1117; color: #c9d1d9; display: flex; }
+  svg { width: 100%; height: 100%; }
+  .legend { position: fixed; bottom: 24px; right: 24px; background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 12px 16px; font-size: 12px; }
+  .legend-item { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+  .legend-box { width: 14px; height: 14px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<svg viewBox="0 0 1150 1600" xmlns="http://www.w3.org/2000/svg">
+
+<defs>
+  <linearGradient id="gEntry" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" style="stop-color:#1f6feb"/><stop offset="100%" style="stop-color:#58a6ff"/>
+  </linearGradient>
+  <linearGradient id="gCUDA" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" style="stop-color:#76b900"/><stop offset="100%" style="stop-color:#a4d42a"/>
+  </linearGradient>
+  <linearGradient id="gHIP" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" style="stop-color:#f59e0b"/><stop offset="100%" style="stop-color:#fbbf24"/>
+  </linearGradient>
+  <linearGradient id="gSYCL" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" style="stop-color:#06b6d4"/><stop offset="100%" style="stop-color:#22d3ee"/>
+  </linearGradient>
+  <linearGradient id="gDev" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" style="stop-color:#7c3aed"/><stop offset="100%" style="stop-color:#a78bfa"/>
+  </linearGradient>
+  <linearGradient id="gStream" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" style="stop-color:#0ea5e9"/><stop offset="100%" style="stop-color:#38bdf8"/>
+  </linearGradient>
+  <linearGradient id="gArena" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" style="stop-color:#10b981"/><stop offset="100%" style="stop-color:#34d399"/>
+  </linearGradient>
+  <linearGradient id="gMPI" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" style="stop-color:#ef4444"/><stop offset="100%" style="stop-color:#f87171"/>
+  </linearGradient>
+  <filter id="glow">
+    <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+    <feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <marker id="arrowBlue" markerWidth="8" markerHeight="6" refX="4" refY="3" orient="auto">
+    <path d="M0,0 L8,3 L0,6 Z" fill="#58a6ff"/>
+  </marker>
+  <marker id="arrowPurple" markerWidth="8" markerHeight="6" refX="4" refY="3" orient="auto">
+    <path d="M0,0 L8,3 L0,6 Z" fill="#a78bfa"/>
+  </marker>
+  <marker id="arrowGreen" markerWidth="8" markerHeight="6" refX="4" refY="3" orient="auto">
+    <path d="M0,0 L8,3 L0,6 Z" fill="#34d399"/>
+  </marker>
+</defs>
+
+<rect width="1150" height="1600" fill="#0d1117"/>
+
+<!-- Title -->
+<text x="575" y="36" text-anchor="middle" fill="#f0f6fc" font-size="20" font-weight="700">AMReX GPU Backend 启动流程架构图</text>
+<text x="575" y="58" text-anchor="middle" fill="#8b949e" font-size="12">Gpu::Device::Initialize() → Stream Pool → Arena 体系 · Src/Base/AMReX_Gpu*.cpp</text>
+
+<!-- ===== PHASE 0: COMPILE-TIME BACKEND ===== -->
+<rect x="50" y="74" width="1050" height="28" rx="6" fill="#161b22" stroke="#30363d" stroke-width="0.5"/>
+<text x="70" y="93" fill="#f0f6fc" font-size="13" font-weight="600">编译时后端选择 — 三选一，不会运行时探测</text>
+
+<!-- Three backend boxes -->
+<rect x="80" y="114" width="310" height="44" rx="8" fill="#1a3312" stroke="#76b900" stroke-width="1.5"/>
+<text x="235" y="134" text-anchor="middle" fill="#a4d42a" font-size="13" font-weight="700">CUDA</text>
+<text x="235" y="150" text-anchor="middle" fill="#76b900" font-size="10">-DAMREX_USE_CUDA · cudaStream_t</text>
+
+<rect x="420" y="114" width="310" height="44" rx="8" fill="#451a03" stroke="#f59e0b" stroke-width="1.5"/>
+<text x="575" y="134" text-anchor="middle" fill="#fbbf24" font-size="13" font-weight="700">HIP</text>
+<text x="575" y="150" text-anchor="middle" fill="#f59e0b" font-size="10">-DAMREX_USE_HIP · hipStream_t</text>
+
+<rect x="760" y="114" width="310" height="44" rx="8" fill="#0c2d48" stroke="#06b6d4" stroke-width="1.5"/>
+<text x="915" y="134" text-anchor="middle" fill="#22d3ee" font-size="13" font-weight="700">SYCL</text>
+<text x="915" y="150" text-anchor="middle" fill="#06b6d4" font-size="10">-DAMREX_USE_SYCL · sycl::queue*</text>
+
+<line x1="575" y1="158" x2="575" y2="188" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrowPurple)"/>
+
+<!-- ===== PHASE 1: DEVICE INIT ROADMAP ===== -->
+<rect x="50" y="188" width="1050" height="28" rx="6" fill="#161b22" stroke="#30363d" stroke-width="0.5"/>
+<text x="70" y="207" fill="#f0f6fc" font-size="13" font-weight="600">Phase 1 — Gpu::Device::Initialize() 总览 · AMReX_GpuDevice.cpp:225-459</text>
+
+<rect x="300" y="230" width="550" height="34" rx="8" fill="#2d1b69" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="575" y="253" text-anchor="middle" fill="#a78bfa" font-size="12" font-weight="700">#ifdef AMREX_USE_GPU → Gpu::Device::Initialize(minimal, a_device_id)</text>
+
+<line x1="575" y1="264" x2="575" y2="288" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrowPurple)"/>
+
+<!-- Sub-steps -->
+<rect x="160" y="292" width="250" height="40" rx="6" fill="url(#gDev)" opacity="0.12"/>
+<text x="285" y="310" text-anchor="middle" fill="#a78bfa" font-size="10" font-weight="600">① 运行时参数</text>
+<text x="285" y="325" text-anchor="middle" fill="#7c3aed" font-size="9">max_gpu_streams · device.verbose</text>
+
+<rect x="440" y="292" width="270" height="40" rx="6" fill="url(#gDev)" opacity="0.12"/>
+<text x="575" y="310" text-anchor="middle" fill="#a78bfa" font-size="10" font-weight="600">② 设备计数</text>
+<text x="575" y="325" text-anchor="middle" fill="#7c3aed" font-size="9">cudaGetDeviceCount / hipGetDeviceCount / sycl::platform</text>
+
+<rect x="740" y="292" width="250" height="40" rx="6" fill="url(#gDev)" opacity="0.12"/>
+<text x="865" y="310" text-anchor="middle" fill="#a78bfa" font-size="10" font-weight="600">③ 设备选择</text>
+<text x="865" y="325" text-anchor="middle" fill="#7c3aed" font-size="9">minimal·显式·auto·remapping</text>
+
+<line x1="285" y1="332" x2="285" y2="352" stroke="#a78bfa" stroke-width="0.8"/>
+<line x1="575" y1="332" x2="575" y2="352" stroke="#a78bfa" stroke-width="0.8"/>
+<line x1="865" y1="332" x2="865" y2="352" stroke="#a78bfa" stroke-width="0.8"/>
+
+<!-- ===== PHASE 2: DEV COUNT & SELECTION ===== -->
+<rect x="50" y="352" width="1050" height="28" rx="6" fill="#161b22" stroke="#30363d" stroke-width="0.5"/>
+<text x="70" y="371" fill="#f0f6fc" font-size="13" font-weight="600">Phase 2 — 设备检测 & 选择逻辑</text>
+
+<rect x="80" y="394" width="440" height="70" rx="8" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+<text x="300" y="412" text-anchor="middle" fill="#c9d1d9" font-size="11" font-weight="700">设备选择算法</text>
+<text x="300" y="428" text-anchor="middle" fill="#8b949e" font-size="9">minimal → 保持当前设备</text>
+<text x="300" y="442" text-anchor="middle" fill="#8b949e" font-size="9">a_device_id ≥ 0 → 显式指定</text>
+<text x="300" y="456" text-anchor="middle" fill="#8b949e" font-size="9">auto → 按 rank 数量和 GPU 数量自动分配</text>
+
+<rect x="550" y="394" width="490" height="70" rx="8" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+<text x="795" y="412" text-anchor="middle" fill="#c9d1d9" font-size="11" font-weight="700">机器特定 Remapping</text>
+<text x="795" y="428" text-anchor="middle" fill="#8b949e" font-size="9">Perlmutter: device_id → N-1-</text>
+<text x="795" y="442" text-anchor="middle" fill="#8b949e" font-size="9">Frontier:  {4,5,2,3,6,7,0,1} 映射</text>
+<text x="795" y="456" text-anchor="middle" fill="#8b949e" font-size="9">多 GPU 可见时输出警告</text>
+
+<line x1="575" y1="464" x2="575" y2="494" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrowPurple)"/>
+
+<!-- cudaSetDevice / hipSetDevice -->
+<rect x="200" y="494" width="750" height="28" rx="6" fill="url(#gDev)" opacity="0.15"/>
+<text x="575" y="513" text-anchor="middle" fill="#a78bfa" font-size="11">非 minimal：cudaSetDevice(device_id) / hipSetDevice(device_id) · SYCL 稍后在 initialize_gpu() 创建设备</text>
+
+<line x1="575" y1="522" x2="575" y2="552" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrowPurple)"/>
+
+<!-- ===== PHASE 3: initialize_gpu() ===== -->
+<rect x="50" y="552" width="1050" height="28" rx="6" fill="#161b22" stroke="#30363d" stroke-width="0.5"/>
+<text x="70" y="571" fill="#f0f6fc" font-size="13" font-weight="600">Phase 3 — initialize_gpu() 核心 · AMReX_GpuDevice.cpp:490-670</text>
+
+<!-- Device Properties -->
+<rect x="80" y="594" width="330" height="76" rx="8" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+<text x="245" y="612" text-anchor="middle" fill="#c9d1d9" font-size="11" font-weight="700">设备属性查询</text>
+<text x="245" y="628" text-anchor="middle" fill="#8b949e" font-size="9">CUDA: cudaGetDeviceProperties</text>
+<text x="245" y="642" text-anchor="middle" fill="#8b949e" font-size="9">HIP: hipGetDeviceProperties</text>
+<text x="245" y="656" text-anchor="middle" fill="#8b949e" font-size="9">SYCL: sycl::info::device 查询</text>
+
+<!-- Stream Pool -->
+<rect x="440" y="594" width="270" height="76" rx="8" fill="#0c2d48" stroke="#0ea5e9" stroke-width="1.2"/>
+<text x="575" y="612" text-anchor="middle" fill="#38bdf8" font-size="11" font-weight="700">Stream Pool 创建</text>
+<text x="575" y="628" text-anchor="middle" fill="#0ea5e9" font-size="9">CUDA: cudaStreamCreate × N</text>
+<text x="575" y="642" text-anchor="middle" fill="#0ea5e9" font-size="9">HIP: hipStreamCreate × N</text>
+<text x="575" y="656" text-anchor="middle" fill="#0ea5e9" font-size="9">SYCL: sycl::queue × N (in-order)</text>
+
+<!-- Launch Config -->
+<rect x="740" y="594" width="330" height="76" rx="8" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+<text x="905" y="612" text-anchor="middle" fill="#c9d1d9" font-size="11" font-weight="700">Launch 配置</text>
+<text x="905" y="628" text-anchor="middle" fill="#8b949e" font-size="9">numThreads.{x,y,z} · numBlocks.{x,y,z}</text>
+<text x="905" y="642" text-anchor="middle" fill="#8b949e" font-size="9">maxBlocksPerLaunch 计算</text>
+<text x="905" y="656" text-anchor="middle" fill="#8b949e" font-size="9">CUDA: compute capability ≥ 3.5 断言</text>
+
+<line x1="245" y1="670" x2="245" y2="696" stroke="#8b949e" stroke-width="0.8"/>
+<line x1="575" y1="670" x2="575" y2="696" stroke="#38bdf8" stroke-width="0.8"/>
+<line x1="905" y1="670" x2="905" y2="696" stroke="#8b949e" stroke-width="0.8"/>
+
+<!-- Per-thread stream -->
+<rect x="200" y="696" width="750" height="28" rx="6" fill="url(#gStream)" opacity="0.12"/>
+<text x="575" y="715" text-anchor="middle" fill="#38bdf8" font-size="10">gpu_stream_index 按 OMP 线程数 resize → 每个 CPU 线程绑定 GPU stream index</text>
+
+<line x1="575" y1="724" x2="575" y2="752" stroke="#0ea5e9" stroke-width="1.5" marker-end="url(#arrowBlue)"/>
+
+<!-- Multi-rank UUID -->
+<rect x="50" y="752" width="1050" height="28" rx="6" fill="#161b22" stroke="#30363d" stroke-width="0.5"/>
+<text x="70" y="771" fill="#f0f6fc" font-size="13" font-weight="600">Phase 4 — 多 Rank 设备共享统计</text>
+
+<rect x="160" y="794" width="830" height="40" rx="8" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+<text x="575" y="812" text-anchor="middle" fill="#8b949e" font-size="10">CUDA/HIP: 收集 GPU UUID → MPI 跨 rank 通讯 → 统计同设备 rank 数量</text>
+<text x="575" y="828" text-anchor="middle" fill="#8b949e" font-size="10">SYCL: 使用 Intel ext_intel_device_id 当可用时</text>
+
+<line x1="575" y1="834" x2="575" y2="872" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrowPurple)"/>
+
+<!-- ===== PHASE 5: GPU-AWARE MPI ===== -->
+<rect x="50" y="872" width="1050" height="28" rx="6" fill="#161b22" stroke="#30363d" stroke-width="0.5"/>
+<text x="70" y="891" fill="#f0f6fc" font-size="13" font-weight="600">Phase 5 — GPU-Aware MPI 检测 · ParallelDescriptor::Initialize()</text>
+
+<rect x="80" y="914" width="330" height="52" rx="8" fill="#450a0a" stroke="#ef4444" stroke-width="1.2"/>
+<text x="245" y="932" text-anchor="middle" fill="#f87171" font-size="11" font-weight="700">CUDA</text>
+<text x="245" y="950" text-anchor="middle" fill="#dc2626" font-size="9">MPIX_Query_cuda_support()</text>
+<text x="245" y="962" text-anchor="middle" fill="#dc2626" font-size="9">→ amrex.use_gpu_aware_mpi override</text>
+
+<rect x="440" y="914" width="270" height="52" rx="8" fill="#450a0a" stroke="#ef4444" stroke-width="1.2"/>
+<text x="575" y="932" text-anchor="middle" fill="#f87171" font-size="11" font-weight="700">HIP</text>
+<text x="575" y="950" text-anchor="middle" fill="#dc2626" font-size="9">MPIX_Query_rocm_support()</text>
+<text x="575" y="962" text-anchor="middle" fill="#dc2626" font-size="9">或 MPICH HIP query</text>
+
+<rect x="740" y="914" width="330" height="52" rx="8" fill="#450a0a" stroke="#ef4444" stroke-width="1.2"/>
+<text x="905" y="932" text-anchor="middle" fill="#f87171" font-size="11" font-weight="700">SYCL</text>
+<text x="905" y="950" text-anchor="middle" fill="#dc2626" font-size="9">MPICH Level Zero query</text>
+<text x="905" y="962" text-anchor="middle" fill="#dc2626" font-size="9">当可用时</text>
+
+<line x1="245" y1="966" x2="245" y2="996" stroke="#ef4444" stroke-width="0.8"/>
+<line x1="575" y1="966" x2="575" y2="996" stroke="#ef4444" stroke-width="0.8"/>
+<line x1="905" y1="966" x2="905" y2="996" stroke="#ef4444" stroke-width="0.8"/>
+
+<rect x="200" y="996" width="750" height="24" rx="6" fill="url(#gMPI)" opacity="0.12"/>
+<text x="575" y="1013" text-anchor="middle" fill="#f87171" font-size="10">结果存入 → 稍后被 Arena::Initialize() 读取，决定 Comms Arena 选择</text>
+
+<line x1="575" y1="1020" x2="575" y2="1052" stroke="#ef4444" stroke-width="1.5" marker-end="url(#arrowBlue)"/>
+
+<!-- ===== PHASE 6: GPU ARENAS ===== -->
+<rect x="50" y="1052" width="1050" height="28" rx="6" fill="#161b22" stroke="#30363d" stroke-width="0.5"/>
+<text x="70" y="1071" fill="#f0f6fc" font-size="13" font-weight="600">Phase 6 — GPU 内存 Arena 体系 · Arena::Initialize() · AMReX_Arena.cpp:394-585</text>
+
+<!-- Arena boxes in a tree -->
+<rect x="120" y="1094" width="200" height="36" rx="8" fill="#052e16" stroke="#10b981" stroke-width="1.5" filter="url(#glow)"/>
+<text x="220" y="1114" text-anchor="middle" fill="#34d399" font-size="11" font-weight="700">The_Arena</text>
+<text x="220" y="1128" text-anchor="middle" fill="#065f46" font-size="8">通用分配器</text>
+
+<line x1="220" y1="1130" x2="220" y2="1148" stroke="#34d399" stroke-width="1"/>
+<line x1="220" y1="1148" x2="120" y2="1148" stroke="#34d399" stroke-width="0.8"/>
+<line x1="220" y1="1148" x2="575" y2="1148" stroke="#34d399" stroke-width="0.8"/>
+
+<rect x="60" y="1154" width="190" height="40" rx="6" fill="url(#gArena)" opacity="0.1"/>
+<text x="155" y="1172" text-anchor="middle" fill="#34d399" font-size="10" font-weight="600">The_Device_Arena</text>
+<text x="155" y="1187" text-anchor="middle" fill="#065f46" font-size="8">cudaMalloc / hipMalloc / sycl::malloc_device</text>
+
+<rect x="270" y="1154" width="190" height="40" rx="6" fill="url(#gArena)" opacity="0.13"/>
+<text x="365" y="1172" text-anchor="middle" fill="#34d399" font-size="10" font-weight="600">The_Managed_Arena</text>
+<text x="365" y="1187" text-anchor="middle" fill="#065f46" font-size="8">cudaMallocManaged / hipMallocManaged / malloc_shared</text>
+
+<rect x="480" y="1154" width="190" height="40" rx="6" fill="url(#gArena)" opacity="0.16"/>
+<text x="575" y="1172" text-anchor="middle" fill="#34d399" font-size="10" font-weight="600">The_Pinned_Arena</text>
+<text x="575" y="1187" text-anchor="middle" fill="#065f46" font-size="8">cudaHostAlloc / hipHostMalloc / sycl::malloc_host</text>
+
+<rect x="690" y="1154" width="190" height="40" rx="6" fill="url(#gArena)" opacity="0.19"/>
+<text x="785" y="1172" text-anchor="middle" fill="#34d399" font-size="10" font-weight="600">The_Comms_Arena</text>
+<text x="785" y="1187" text-anchor="middle" fill="#065f46" font-size="8">有 GPU-aware MPI → Device · 无 → Pinned</text>
+
+<!-- Memory pool + pinned init -->
+<line x1="575" y1="1194" x2="575" y2="1222" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrowGreen)"/>
+
+<rect x="160" y="1222" width="250" height="44" rx="8" fill="#052e16" stroke="#10b981" stroke-width="1.2"/>
+<text x="285" y="1242" text-anchor="middle" fill="#34d399" font-size="11" font-weight="700">amrex_mempool_init()</text>
+<text x="285" y="1260" text-anchor="middle" fill="#065f46" font-size="9">逐线程 CArena 池 · GPU 侧页锁定</text>
+
+<rect x="440" y="1222" width="270" height="44" rx="8" fill="#052e16" stroke="#10b981" stroke-width="1.2"/>
+<text x="575" y="1242" text-anchor="middle" fill="#34d399" font-size="11" font-weight="700">Pinned Arena 预热</text>
+<text x="575" y="1260" text-anchor="middle" fill="#065f46" font-size="9">预分配预热 · 按 nodeRank/nRanks 比例</text>
+
+<rect x="740" y="1222" width="250" height="44" rx="8" fill="#052e16" stroke="#10b981" stroke-width="1.2"/>
+<text x="865" y="1242" text-anchor="middle" fill="#34d399" font-size="11" font-weight="700">设备伙伴因子</text>
+<text x="865" y="1260" text-anchor="middle" fill="#065f46" font-size="9">numDevicePartners() → arena 大小调整</text>
+
+<line x1="575" y1="1266" x2="575" y2="1300" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrowGreen)"/>
+
+<!-- ===== PHASE 7: FALLBACK ===== -->
+<rect x="50" y="1300" width="1050" height="28" rx="6" fill="#161b22" stroke="#30363d" stroke-width="0.5"/>
+<text x="70" y="1319" fill="#f0f6fc" font-size="13" font-weight="600">Phase 7 — CPU Fallback 路径 · 无 GPU 编译时</text>
+
+<rect x="80" y="1342" width="470" height="60" rx="8" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+<text x="315" y="1362" text-anchor="middle" fill="#8b949e" font-size="11" font-weight="700">#ifndef AMREX_USE_GPU</text>
+<text x="315" y="1378" text-anchor="middle" fill="#8b949e" font-size="9">launch region 始终 false</text>
+<text x="315" y="1394" text-anchor="middle" fill="#8b949e" font-size="9">DeviceVector → std::vector 退化</text>
+
+<rect x="580" y="1342" width="490" height="60" rx="8" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+<text x="825" y="1362" text-anchor="middle" fill="#8b949e" font-size="11" font-weight="700">运行时行为</text>
+<text x="825" y="1378" text-anchor="middle" fill="#8b949e" font-size="9">Gpu::Device::Initialize() 空函数</text>
+<text x="825" y="1394" text-anchor="middle" fill="#8b949e" font-size="9">copyToDevice / copyToHost → no-op</text>
+
+<line x1="315" y1="1402" x2="315" y2="1430" stroke="#484f58" stroke-width="0.8"/>
+<line x1="825" y1="1402" x2="825" y2="1430" stroke="#484f58" stroke-width="0.8"/>
+
+<!-- ===== COMPLETE ===== -->
+<rect x="50" y="1430" width="1050" height="28" rx="6" fill="#161b22" stroke="#30363d" stroke-width="0.5"/>
+<text x="70" y="1449" fill="#f0f6fc" font-size="13" font-weight="600">初始化完成</text>
+
+<rect x="250" y="1472" width="650" height="52" rx="10" fill="#1f48a8" stroke="#1f6feb" stroke-width="2" filter="url(#glow)"/>
+<text x="575" y="1494" text-anchor="middle" fill="#f0f6fc" font-size="14" font-weight="700">GPU 后端就绪</text>
+<text x="575" y="1514" text-anchor="middle" fill="#58a6ff" font-size="10">设备选定 · Stream Pool 就位 · Arena 体系建立 · GPU-aware MPI 检测完成 · 用户代码可调用 ParallelFor</text>
+
+<!-- Finalize note -->
+<rect x="80" y="1540" width="990" height="38" rx="8" fill="#450a0a" stroke="#ef4444" stroke-width="1" opacity="0.6"/>
+<text x="575" y="1558" text-anchor="middle" fill="#f87171" font-size="10">Finalize 反序：synchronize all streams → 销毁 streams/queues → The_Arena 释放 → cudaDeviceReset / hipDeviceReset · SYCL context 清理</text>
+<text x="575" y="1573" text-anchor="middle" fill="#dc2626" font-size="9">AMReX_GpuDevice.cpp:461-480 · 所有 stream 同步后析构</text>
+
+</svg>
+
+<div class="legend">
+  <div class="legend-item"><div class="legend-box" style="background:#76b900"></div> CUDA 路径</div>
+  <div class="legend-item"><div class="legend-box" style="background:#f59e0b"></div> HIP 路径</div>
+  <div class="legend-item"><div class="legend-box" style="background:#06b6d4"></div> SYCL 路径</div>
+  <div class="legend-item"><div class="legend-box" style="background:#7c3aed"></div> Device 初始化</div>
+  <div class="legend-item"><div class="legend-box" style="background:#0ea5e9"></div> Stream / Queue</div>
+  <div class="legend-item"><div class="legend-box" style="background:#10b981"></div> Arena 体系</div>
+  <div class="legend-item"><div class="legend-box" style="background:#ef4444"></div> GPU-aware MPI</div>
+</div>
+
+</body>
+</html>

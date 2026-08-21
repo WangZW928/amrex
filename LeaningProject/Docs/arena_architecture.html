@@ -1,0 +1,337 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AMReX Arena Architecture</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f8fafc;
+    --fg: #172033;
+    --muted: #5b6475;
+    --line: #64748b;
+    --neutral: #e2e8f0;
+    --base: #f1f5f9;
+    --input: #bfdbfe;
+    --process: #c7d2fe;
+    --storage: #ccfbf1;
+    --external: #fde68a;
+    --accent: #f0abfc;
+    --pool: #d9f99d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f172a;
+      --fg: #e5e7eb;
+      --muted: #a3adbd;
+      --line: #94a3b8;
+      --neutral: #334155;
+      --base: #1e293b;
+      --input: #1d4ed8;
+      --process: #4338ca;
+      --storage: #0f766e;
+      --external: #92400e;
+      --accent: #6b21a8;
+      --pool: #3f6212;
+    }
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 14px/1.4 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  main {
+    max-width: 1060px;
+    margin: 32px auto;
+    padding: 0 20px;
+  }
+  svg {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+  .title {
+    font-size: 20px;
+    font-weight: 650;
+    fill: var(--fg);
+  }
+  .label {
+    font-size: 13px;
+    font-weight: 600;
+    fill: var(--fg);
+  }
+  .small {
+    font-size: 11px;
+    fill: var(--muted);
+  }
+  .node {
+    stroke: var(--line);
+    stroke-width: 1.2;
+    rx: 6;
+    ry: 6;
+  }
+  .base { fill: var(--base); }
+  .neutral { fill: var(--neutral); }
+  .input { fill: var(--input); }
+  .process { fill: var(--process); }
+  .storage { fill: var(--storage); }
+  .external { fill: var(--external); }
+  .accent { fill: var(--accent); }
+  .pool { fill: var(--pool); }
+  .edge {
+    stroke: var(--line);
+    stroke-width: 1.5;
+    fill: none;
+  }
+  .edge-thick {
+    stroke: var(--line);
+    stroke-width: 2;
+    fill: none;
+  }
+  .edge-dashed {
+    stroke: var(--muted);
+    stroke-width: 1;
+    fill: none;
+    stroke-dasharray: 4 4;
+  }
+  .zone {
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 1;
+    stroke-dasharray: 6 4;
+    rx: 10;
+    ry: 10;
+    opacity: 0.6;
+  }
+  .zone-label {
+    font-size: 11px;
+    fill: var(--muted);
+    font-weight: 500;
+  }
+</style>
+<main>
+<svg viewBox="0 0 1060 980" xmlns="http://www.w3.org/2000/svg">
+
+  <!-- === Defs: Markers === -->
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6 Z" fill="#64748b" />
+    </marker>
+    <marker id="arrow-thick" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto">
+      <path d="M0,0 L10,3.5 L0,7 Z" fill="#64748b" />
+    </marker>
+    <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6 Z" fill="#a855f7" />
+    </marker>
+  </defs>
+
+  <!-- === Title === -->
+  <text x="530" y="32" class="title" text-anchor="middle">AMReX Memory Pool / Arena 体系架构</text>
+
+  <!-- ══════════════════════════════════════════════════ -->
+  <!-- Zone 1: 抽象层 -->
+  <!-- ══════════════════════════════════════════════════ -->
+  <rect x="30" y="55" width="1000" height="90" class="zone" />
+  <text x="44" y="74" class="zone-label">抽象层 (Abstraction)</text>
+
+  <!-- Arena base class -->
+  <rect x="380" y="70" width="300" height="58" class="node process" />
+  <text x="530" y="94" class="label" text-anchor="middle">Arena</text>
+  <text x="530" y="112" class="small" text-anchor="middle">virtual alloc(size_t) → void*</text>
+  <text x="530" y="125" class="small" text-anchor="middle">virtual free(void*) · freeUnused() · arenaInfo</text>
+
+  <!-- ══════════════════════════════════════════════════ -->
+  <!-- Zone 2: 实现层 -->
+  <!-- ══════════════════════════════════════════════════ -->
+  <rect x="30" y="160" width="1000" height="145" class="zone" />
+  <text x="44" y="179" class="zone-label">实现层 (Implementations)</text>
+
+  <!-- Inheritance arrows from Arena -->
+  <path d="M450,128 L450,175" class="edge" marker-end="url(#arrow)" />
+  <path d="M490,128 L260,175" class="edge" marker-end="url(#arrow)" />
+  <path d="M560,128 L770,175" class="edge" marker-end="url(#arrow)" />
+  <path d="M590,128 L930,175" class="edge" marker-end="url(#arrow)" />
+
+  <!-- BArena -->
+  <rect x="80" y="178" width="190" height="52" class="node neutral" />
+  <text x="175" y="200" class="label" text-anchor="middle">BArena</text>
+  <text x="175" y="218" class="small" text-anchor="middle">简单 malloc / free</text>
+
+  <!-- CArena -->
+  <rect x="290" y="178" width="230" height="80" class="node storage" />
+  <text x="405" y="200" class="label" text-anchor="middle">CArena</text>
+  <text x="405" y="216" class="small" text-anchor="middle">核心池化实现 ⭐</text>
+  <text x="405" y="230" class="small" text-anchor="middle">hunk 切分 · 空闲块合并 · first-fit</text>
+  <text x="405" y="244" class="small" text-anchor="middle">release_threshold · defragmentation</text>
+
+  <!-- SArena -->
+  <rect x="550" y="178" width="200" height="52" class="node input" />
+  <text x="650" y="200" class="label" text-anchor="middle">SArena</text>
+  <text x="650" y="218" class="small" text-anchor="middle">The_Arena 包装器 · 异步释放</text>
+
+  <!-- PArena -->
+  <rect x="780" y="178" width="210" height="65" class="node external" />
+  <text x="885" y="197" class="label" text-anchor="middle">PArena</text>
+  <text x="885" y="212" class="small" text-anchor="middle">⚠ 非 Pinned！</text>
+  <text x="885" y="226" class="small" text-anchor="middle">CUDA/HIP stream-ordered pool</text>
+  <text x="885" y="240" class="small" text-anchor="middle">fallback → MemPool</text>
+
+  <!-- Arrow SArena → The_Arena -->
+  <path d="M700,204 L700,250 L490,250 L490,230" class="edge-dashed" marker-end="url(#arrow)" />
+  <text x="610" y="246" class="small" text-anchor="middle">委托 The_Arena</text>
+
+  <!-- PArena → MemPool fallback -->
+  <path d="M850,243 L850,260 L610,260 L610,275" class="edge-dashed" marker-end="url(#arrow)" />
+  <text x="740" y="256" class="small" text-anchor="middle">无 stream-ordered pool 时</text>
+
+  <!-- CArena → ArenaInfo -->
+  <rect x="285" y="270" width="240" height="24" class="node" style="fill: none; stroke: var(--muted); stroke-width: 0.8; stroke-dasharray: 3 3;" />
+  <text x="405" y="286" class="small" text-anchor="middle">ArenaInfo: CPU / Device / Managed / HostAlloc / Async</text>
+
+  <!-- ══════════════════════════════════════════════════ -->
+  <!-- Zone 3: MemPool -->
+  <!-- ══════════════════════════════════════════════════ -->
+  <rect x="30" y="320" width="1000" height="120" class="zone" />
+  <text x="44" y="339" class="zone-label">每线程内存池 (Per-Thread Pooling)</text>
+
+  <rect x="230" y="340" width="600" height="85" class="node pool" />
+  <text x="530" y="364" class="label" text-anchor="middle">AMReX_MemPool (全局单例)</text>
+  <text x="530" y="382" class="small" text-anchor="middle">std::vector&lt;std::unique_ptr&lt;CArena&gt;&gt;  —  每个 OpenMP 线程分配一个独立的 CPU CArena</text>
+  <text x="530" y="398" class="small" text-anchor="middle">线程安全：分配/释放由 OpenMP 线程号路由 · 零锁开销 · ⚠ 必须同线程释放</text>
+  <text x="530" y="414" class="small" text-anchor="middle">amrex_mempool_alloc(size) · amrex_mempool_free(ptr) · amrex_mempool_get_stats()</text>
+
+  <!-- CArena → MemPool build-on -->
+  <path d="M405,258 L405,310 L475,310 L475,340" class="edge-thick" marker-end="url(#arrow-thick)" />
+  <text x="440" y="306" class="small" text-anchor="middle">per-tid CArena</text>
+
+  <!-- ══════════════════════════════════════════════════ -->
+  <!-- Zone 4: 全局访问点 -->
+  <!-- ══════════════════════════════════════════════════ -->
+  <rect x="30" y="455" width="1000" height="130" class="zone" />
+  <text x="44" y="474" class="zone-label">全局访问点 (Global Singletons / Service Locator)</text>
+
+  <!-- Row 1 -->
+  <rect x="50" y="478" width="155" height="42" class="node neutral" />
+  <text x="127" y="496" class="label" text-anchor="middle">The_Arena</text>
+  <text x="127" y="510" class="small" text-anchor="middle">CArena(dev/managed)</text>
+
+  <rect x="220" y="478" width="155" height="42" class="node neutral" />
+  <text x="297" y="496" class="label" text-anchor="middle">The_Device_Arena</text>
+  <text x="297" y="510" class="small" text-anchor="middle">CArena(device)</text>
+
+  <rect x="390" y="478" width="155" height="42" class="node neutral" />
+  <text x="467" y="496" class="label" text-anchor="middle">The_Managed_Arena</text>
+  <text x="467" y="510" class="small" text-anchor="middle">CArena(managed)</text>
+
+  <!-- Row 2 -->
+  <rect x="560" y="478" width="155" height="42" class="node external" />
+  <text x="637" y="496" class="label" text-anchor="middle">The_Pinned_Arena</text>
+  <text x="637" y="510" class="small" text-anchor="middle">CArena(hostalloc)</text>
+
+  <rect x="730" y="478" width="130" height="42" class="node neutral" />
+  <text x="795" y="496" class="label" text-anchor="middle">The_Cpu_Arena</text>
+  <text x="795" y="510" class="small" text-anchor="middle">BArena</text>
+
+  <rect x="874" y="478" width="130" height="42" class="node input" />
+  <text x="939" y="496" class="label" text-anchor="middle">The_Async_Arena</text>
+  <text x="939" y="510" class="small" text-anchor="middle">SArena</text>
+
+  <!-- Aliasing annotations -->
+  <path d="M205,499 L220,499" class="edge-dashed" marker-end="url(#arrow)" />
+  <text x="212" y="494" class="small" text-anchor="end">可能别名</text>
+
+  <path d="M375,499 L390,499" class="edge-dashed" marker-end="url(#arrow)" />
+  <text x="382" y="494" class="small" text-anchor="end">可能别名</text>
+
+  <!-- The_Pinned_Arena annotation -->
+  <text x="637" y="540" class="small" text-anchor="middle" fill="#d97706">真正的 pinned memory，非 PArena！</text>
+
+  <!-- The_Comms_Arena annotation -->
+  <rect x="300" y="535" width="280" height="24" rx="4" style="fill: none; stroke: var(--muted); stroke-width: 0.8; stroke-dasharray: 2 2;" />
+  <text x="440" y="551" class="small" text-anchor="middle">The_Comms_Arena = device CArena 或 pinned CArena（取决于 GPU-aware MPI）</text>
+
+  <!-- ══════════════════════════════════════════════════ -->
+  <!-- Zone 5: 整合层 -->
+  <!-- ══════════════════════════════════════════════════ -->
+  <rect x="30" y="600" width="1000" height="95" class="zone" />
+  <text x="44" y="619" class="zone-label">整合层 (Integration)</text>
+
+  <!-- DataAllocator -->
+  <rect x="340" y="618" width="380" height="55" class="node input" />
+  <text x="530" y="640" class="label" text-anchor="middle">DataAllocator</text>
+  <text x="530" y="658" class="small" text-anchor="middle">Arena* → 字节级 alloc/free · 区分 POD/非POD 类型 · ArenaAllocator policy</text>
+
+  <!-- Arena → DataAllocator -->
+  <path d="M350,510 L350,585 L410,585 L410,618" class="edge" marker-end="url(#arrow)" />
+  <path d="M795,510 L795,585 L650,585 L650,618" class="edge" marker-end="url(#arrow)" />
+  <path d="M939,510 L939,590 L560,590 L560,618" class="edge" marker-end="url(#arrow)" />
+
+  <!-- ══════════════════════════════════════════════════ -->
+  <!-- Zone 6: 容器层 -->
+  <!-- ══════════════════════════════════════════════════ -->
+  <rect x="30" y="710" width="1000" height="115" class="zone" />
+  <text x="44" y="729" class="zone-label">容器层 (Containers &amp; Users)</text>
+
+  <!-- DataAllocator → Containers -->
+  <path d="M480,673 L480,728" class="edge-thick" marker-end="url(#arrow-thick)" />
+  <path d="M530,673 L530,728" class="edge-thick" marker-end="url(#arrow-thick)" />
+  <path d="M580,673 L580,728" class="edge-thick" marker-end="url(#arrow-thick)" />
+
+  <!-- BaseFab -->
+  <rect x="60" y="731" width="250" height="55" class="node process" />
+  <text x="185" y="753" class="label" text-anchor="middle">BaseFab&lt;T&gt;</text>
+  <text x="185" y="769" class="small" text-anchor="middle">placementNew / placementDelete</text>
+  <text x="185" y="782" class="small" text-anchor="middle">Elixir RAII · streamOrderedFree</text>
+
+  <!-- PODVector -->
+  <rect x="340" y="731" width="250" height="55" class="node process" />
+  <text x="465" y="753" class="label" text-anchor="middle">PODVector&lt;T, Alloc&gt;</text>
+  <text x="465" y="769" class="small" text-anchor="middle">继承 Allocator · trivially_copyable</text>
+  <text x="465" y="782" class="small" text-anchor="middle">free_async() · POD 优化</text>
+
+  <!-- TableData -->
+  <rect x="620" y="731" width="250" height="55" class="node process" />
+  <text x="745" y="753" class="label" text-anchor="middle">TableData&lt;T, N&gt;</text>
+  <text x="745" y="769" class="small" text-anchor="middle">多维表格抽象</text>
+  <text x="745" y="782" class="small" text-anchor="middle">trivially destructible 约束</text>
+
+  <!-- Other users label -->
+  <text x="900" y="758" class="small">··· FArrayBox</text>
+  <text x="900" y="772" class="small">··· AsyncArray</text>
+  <text x="900" y="786" class="small">··· GpuAsyncArray</text>
+  <text x="900" y="800" class="small">··· Gpu::Reduce</text>
+  <text x="900" y="814" class="small">··· RungeKutta</text>
+
+  <!-- ══════════════════════════════════════════════════ -->
+  <!-- Legend -->
+  <!-- ══════════════════════════════════════════════════ -->
+  <rect x="30" y="850" width="600" height="105" class="node" style="fill: var(--neutral); stroke-width: 0.5;" />
+  <text x="50" y="870" class="label">图例</text>
+
+  <rect x="50" y="880" width="20" height="14" rx="3" class="node process" />
+  <text x="78" y="893" class="small">抽象类 / 容器</text>
+
+  <rect x="220" y="880" width="20" height="14" rx="3" class="node storage" />
+  <text x="248" y="893" class="small">核心池化 (CArena)</text>
+
+  <rect x="400" y="880" width="20" height="14" rx="3" class="node pool" />
+  <text x="428" y="893" class="small">每线程池 (MemPool)</text>
+
+  <rect x="50" y="905" width="20" height="14" rx="3" class="node input" />
+  <text x="78" y="918" class="small">包装 / 适配</text>
+
+  <rect x="220" y="905" width="20" height="14" rx="3" class="node external" />
+  <text x="248" y="918" class="small">GPU 相关 (SArena/PArena/Pinned)</text>
+
+  <rect x="400" y="905" width="20" height="14" rx="3" class="node neutral" />
+  <text x="428" y="918" class="small">基础 / 简单实现</text>
+
+  <line x1="50" y1="935" x2="80" y2="935" class="edge-thick" marker-end="url(#arrow-thick)" />
+  <text x="88" y="940" class="small">继承 / 委托 (粗线 = 主要路径)</text>
+
+  <line x1="240" y1="935" x2="270" y2="935" class="edge-dashed" />
+  <text x="278" y="940" class="small">别名 / 配置关联</text>
+
+</svg>
+</main>
+</html>
